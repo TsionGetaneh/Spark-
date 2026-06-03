@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String   @id @default(uuid())
+  email           String   @unique
+  passwordHash    String
+  name            String
+  age             Int
+  gender          String
+  bio             String?
+  location        String?
+  interests       String[]
+  photos          String[]
+  profileComplete Boolean  @default(false)
+  isOnline        Boolean  @default(false)
+  lastSeen        DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  swipesGiven    Swipe[]       @relation("SwipeFrom")
+  swipesReceived Swipe[]       @relation("SwipeTo")
+  matchesA       Match[]       @relation("MatchUserA")
+  matchesB       Match[]       @relation("MatchUserB")
+  coupleA        Couple[]      @relation("CoupleUserA")
+  coupleB        Couple[]      @relation("CoupleUserB")
+  messagesSent   Message[]
+  moodEntries    MoodEntry[]
+  feltEntries    FeltEntry[]
+  dayEntries     DayEntry[]
+  couplePhotos   CouplePhoto[]
+  gameMoves      GameMove[]
+}
+
+model Swipe {
+  id        String   @id @default(uuid())
+  fromId    String
+  toId      String
+  direction String   // like | pass | super
+  createdAt DateTime @default(now())
+
+  from User @relation("SwipeFrom", fields: [fromId], references: [id])
+  to   User @relation("SwipeTo", fields: [toId], references: [id])
+
+  @@unique([fromId, toId])
+}
+
+model Match {
+  id        String   @id @default(uuid())
+  userAId   String
+  userBId   String
+  createdAt DateTime @default(now())
+
+  userA        User          @relation("MatchUserA", fields: [userAId], references: [id])
+  userB        User          @relation("MatchUserB", fields: [userBId], references: [id])
+  messages     Message[]
+  gameSessions GameSession[]
+}
+
+model Couple {
+  id           String   @id @default(uuid())
+  userAId      String
+  userBId      String
+  anniversary  DateTime @default(now())
+  coupleEmoji  String   @default("💑")
+  coupleName   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  userA        User          @relation("CoupleUserA", fields: [userAId], references: [id])
+  userB        User          @relation("CoupleUserB", fields: [userBId], references: [id])
+  messages     Message[]
+  couplePhotos CouplePhoto[]
+  feltEntries  FeltEntry[]
+  dayEntries   DayEntry[]
+  pairMoods    PairMood[]
+  gameSessions GameSession[]
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  senderId  String
+  matchId   String?
+  coupleId  String?
+  content   String
+  type      String   @default("text") // text | image | game
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  sender User   @relation(fields: [senderId], references: [id])
+  match  Match?  @relation(fields: [matchId], references: [id])
+  couple Couple? @relation(fields: [coupleId], references: [id])
+}
+
+model GameSession {
+  id          String   @id @default(uuid())
+  type        String   // truth_dare | would_you_rather | trivia | dare_missions | how_well
+  matchId     String?
+  coupleId    String?
+  state       Json     @default("{}")
+  currentTurn String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  match     Match?     @relation(fields: [matchId], references: [id])
+  couple    Couple?    @relation(fields: [coupleId], references: [id])
+  gameMoves GameMove[]
+}
+
+model GameMove {
+  id            String   @id @default(uuid())
+  gameSessionId String
+  playerId      String
+  action        String
+  data          Json     @default("{}")
+  createdAt     DateTime @default(now())
+
+  gameSession GameSession @relation(fields: [gameSessionId], references: [id])
+  player      User        @relation(fields: [playerId], references: [id])
+}
+
+model CouplePhoto {
+  id         String   @id @default(uuid())
+  coupleId   String
+  uploaderId String
+  url        String
+  caption    String?
+  aiCaption  String?
+  takenAt    DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  couple   Couple @relation(fields: [coupleId], references: [id])
+  uploader User   @relation(fields: [uploaderId], references: [id])
+}
+
+model FeltEntry {
+  id        String   @id @default(uuid())
+  coupleId  String
+  userId    String
+  emoji     String
+  note      String?
+  type      String   // daily | love_note | gratitude | conflict
+  createdAt DateTime @default(now())
+
+  couple Couple @relation(fields: [coupleId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+}
+
+model DayEntry {
+  id        String   @id @default(uuid())
+  userId    String
+  coupleId  String
+  summary   String
+  mood      String
+  highlight String?
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id])
+  couple Couple @relation(fields: [coupleId], references: [id])
+}
+
+model MoodEntry {
+  id        String   @id @default(uuid())
+  userId    String
+  emoji     String
+  label     String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model PairMood {
+  id         String   @id @default(uuid())
+  coupleId   String
+  userAEmoji String?
+  userBEmoji String?
+  userALabel String?
+  userBLabel String?
+  date       DateTime @default(now())
+
+  couple Couple @relation(fields: [coupleId], references: [id])
+}
